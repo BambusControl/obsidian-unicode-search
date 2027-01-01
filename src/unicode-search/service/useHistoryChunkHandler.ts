@@ -25,21 +25,20 @@ export class UseHistoryChunkHandler implements ChunkHandler<UseHistoryChunk> {
     }
 
     async updateData(chunk: UseHistoryChunk, _: Set<DataEvent>): Promise<UseHistoryChunk> {
-        if (chunk.version !== "0.7.0") {
+        // Both formats use 0.7.0. Only the old one has a lowercase "codepoints" field.
+        if (chunk.version !== "0.7.0" || !("codepoints" in chunk) || !Array.isArray(chunk.codepoints)) {
             return chunk;
         }
 
-        const updatedData = chunk;
-
-        if (updatedData.version === "0.7.0") {
-            /* Field names were updated */
-            updatedData.codePoints = (updatedData as any).codepoints.map((codepoint: any) => ({
+        // Drop the legacy field so a later load cannot overwrite new usage records.
+        const {codepoints, ...updatedData} = chunk;
+        if (updatedData.codePoints.length === 0) {
+            updatedData.codePoints = codepoints.map(codepoint => ({
                 id: codepoint.codepoint.codePointAt(0) ?? 0,
                 firstUse: codepoint.firstUsed,
-                lastUse: codepoint.lastUse,
+                lastUse: codepoint.lastUsed,
                 timesUsed: codepoint.useCount,
             }));
-            updatedData.version = "0.7.0";
         }
 
         return updatedData;
